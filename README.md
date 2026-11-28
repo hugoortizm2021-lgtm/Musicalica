@@ -54,6 +54,18 @@ test/               Pruebas automáticas de la API
 ```
 
 ## Publicarla en internet
+
+### Gratis: GitHub Pages (versión sin servidor)
+La carpeta `docs/` tiene una versión que no necesita servidor: catálogo, ritmos, búsqueda, reproductor,
+Me gusta, favoritos y listas (guardados en el dispositivo de cada persona). No tiene cuentas, comentarios ni subida de videos.
+
+1. En GitHub, abre el repositorio → **Settings** → **Pages**.
+2. En **Branch**, elige la rama del proyecto y la carpeta **`/docs`**, y toca **Save**.
+3. En 1–2 minutos queda en `https://hugoortizm2021-lgtm.github.io/Musicalica/`.
+
+Si cambias el catálogo (`servidor/catalogo.js`), vuelve a generar la carpeta con `npm run estatico`.
+
+### Completa: con servidor (de pago)
 Sigue la guía paso a paso en **[DESPLIEGUE.md](DESPLIEGUE.md)**. El proyecto ya trae lo necesario:
 - `render.yaml` para publicarla en **Render** con un disco persistente
 - `Dockerfile` para Railway, Fly.io o cualquier servidor con Docker

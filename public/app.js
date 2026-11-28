@@ -4,11 +4,15 @@ const $app = document.getElementById("app");
 const $sidebar = document.getElementById("sidebar");
 const $topnav = document.getElementById("topnav");
 
+// Versión gratis sin servidor (GitHub Pages): sin cuentas, comentarios ni subida de videos.
+const ESTATICO = typeof window.apiLocal === "function";
+
 let GENEROS = [];
 let usuario = null;
 
 // ---------- API ----------
 async function api(ruta, { method = "GET", body } = {}) {
+  if (ESTATICO) return window.apiLocal(ruta, { method, body });
   const res = await fetch(`/api${ruta}`, {
     method,
     headers: body ? { "Content-Type": "application/json" } : {},
@@ -84,7 +88,7 @@ function tarjeta(v) {
       </div>
     </a>`;
 }
-const grid = (videos, vacio = `Todavía no hay videos aquí. <a href="#/subir">¡Sube el primero!</a>`) =>
+const grid = (videos, vacio = ESTATICO ? "Pronto agregaremos videos de este ritmo." : `Todavía no hay videos aquí. <a href="#/subir">¡Sube el primero!</a>`) =>
   videos.length ? `<div class="grid">${videos.map(tarjeta).join("")}</div>` : `<p class="empty">${vacio}</p>`;
 
 function tarjetaLista(l) {
@@ -96,7 +100,7 @@ function tarjetaLista(l) {
       </div>
       <div>
         <h4>${esc(l.nombre)}</h4>
-        <div class="meta">Lista de ${esc(l.autor)}</div>
+        <div class="meta">${ESTATICO ? "Tu lista" : `Lista de ${esc(l.autor)}`}</div>
       </div>
     </a>`;
 }
@@ -207,6 +211,11 @@ function chips(activo) {
 }
 
 function renderTopnav() {
+  if (ESTATICO) {
+    $topnav.innerHTML = `<a href="#/favoritos" title="Favoritos">❤️<span>Favoritos</span></a>
+      <a href="#/listas" class="btn-subir" title="Mis listas">☰<span>Listas</span></a>`;
+    return;
+  }
   $topnav.innerHTML = usuario
     ? `<a href="#/subir" class="btn-subir" title="Subir video">＋<span>Subir</span></a>
        <a href="#/canal/${encodeURIComponent(usuario.nombre)}" class="avatar" title="Mi canal">${esc(usuario.nombre[0].toUpperCase())}</a>`
@@ -219,14 +228,14 @@ function renderSidebar(ruta) {
     `<a href="${href}" class="${ruta === href ? "active" : ""}">${icono}<span>${txt}</span></a>`;
   $sidebar.innerHTML = `
     ${link("#/", "🏠", "Inicio")}
-    ${link("#/populares", "🔥", "Más vistos")}
+    ${link("#/populares", "🔥", ESTATICO ? "Lo que más escuchas" : "Más vistos")}
     ${link("#/favoritos", "❤️", "Favoritos")}
     ${link("#/listas", "☰", "Listas")}
-    ${link("#/subir", "➕", "Subir video")}
+    ${ESTATICO ? "" : `${link("#/subir", "➕", "Subir video")}
     ${usuario ? `
       ${link(`#/canal/${encodeURIComponent(usuario.nombre)}`, "📺", "Mi canal")}
       <a href="#" data-salir>🚪<span>Cerrar sesión</span></a>`
-    : link("#/entrar", "👤", "Iniciar sesión")}
+    : link("#/entrar", "👤", "Iniciar sesión")}`}
     <h3>Ritmos colombianos</h3>
     ${GENEROS.map(g => link(`#/genero/${g.id}`, `<span class="dot" style="background:${g.color}"></span>`, esc(g.nombre))).join("")}
   `;
@@ -251,6 +260,7 @@ async function vistaInicio() {
 async function vistaPopulares() {
   document.title = "Más vistos — Musicalica";
   const { videos } = await api(`/videos?${qs({ orden: "populares", limite: 40 })}`);
+  if (ESTATICO) return `<h2 class="section-title">🔥 Lo que más escuchas</h2>${grid(videos, "Aquí aparecerán las canciones que más reproduzcas.")}`;
   return `<h2 class="section-title">🔥 Más vistos</h2>${grid(videos)}`;
 }
 
@@ -273,7 +283,7 @@ async function vistaGenero(id) {
 async function obtenerCola(params) {
   if (params.get("lista")) {
     const { lista, videos } = await api(`/listas/${encodeURIComponent(params.get("lista"))}`);
-    return { nombre: lista.nombre, sub: `Lista de ${lista.autor}`, videos, param: `lista=${lista.id}`, enlace: `#/lista/${lista.id}` };
+    return { nombre: lista.nombre, sub: ESTATICO ? "Tu lista" : `Lista de ${lista.autor}`, videos, param: `lista=${lista.id}`, enlace: `#/lista/${lista.id}` };
   }
   const g = generoPorId(params.get("genero"));
   if (g) {
@@ -351,7 +361,7 @@ async function vistaVer(id, params) {
           ${video.subidoPor ? ` · Subido por <a class="link" href="#/canal/${encodeURIComponent(video.subidoPor)}">${esc(video.subidoPor)}</a> ${hace(video.creado)}` : ""}<br/>
           ${g ? `<strong><a href="#/genero/${g.id}" style="color:${g.color}">${esc(g.nombre)}</a></strong> · ${esc(g.region)}<br/>${esc(g.descripcion)}` : ""}
         </div>
-        <section class="comentarios">
+        ${ESTATICO ? "" : `<section class="comentarios">
           <h2>${numero(comentarios.length)} ${comentarios.length === 1 ? "comentario" : "comentarios"}</h2>
           ${usuario
             ? `<form id="formComentario" class="comentar" data-video="${esc(id)}">
@@ -361,7 +371,7 @@ async function vistaVer(id, params) {
                </form>`
             : `<p class="meta"><a class="link" href="#/entrar?volver=${encodeURIComponent(location.hash)}">Inicia sesión</a> para comentar.</p>`}
           <div id="listaComentarios">${comentarios.map(comentario).join("")}</div>
-        </section>
+        </section>`}
       </div>
       <aside>
         ${panelCola}
@@ -391,7 +401,7 @@ async function vistaBuscar(q) {
   document.title = `${q} — Musicalica`;
   const { videos } = await api(`/videos?${qs({ q })}`);
   return `<h2 class="section-title">Resultados para “${esc(q)}” (${videos.length})</h2>`
-    + grid(videos, `No encontramos nada. Prueba con otro artista o ritmo, o <a href="#/subir">sube el video</a>.`);
+    + grid(videos, ESTATICO ? "No encontramos nada. Prueba con otro artista o ritmo." : `No encontramos nada. Prueba con otro artista o ritmo, o <a href="#/subir">sube el video</a>.`);
 }
 
 async function vistaFavoritos() {
@@ -437,8 +447,8 @@ async function vistaListas() {
     ${usuario
       ? gridListas(mias.listas, "Aún no tienes listas. Crea una aquí o toca ☰ Guardar en cualquier video.")
       : `<p class="empty"><a href="#/entrar?volver=%23%2Flistas">Inicia sesión</a> para crear tus propias listas.</p>`}
-    <h2 class="section-title">🌎 Listas de la comunidad</h2>
-    ${gridListas(comunidad, "Todavía nadie ha compartido listas.")}`;
+    ${ESTATICO ? `<p class="meta">Tus listas se guardan en este dispositivo.</p>` : `<h2 class="section-title">🌎 Listas de la comunidad</h2>
+    ${gridListas(comunidad, "Todavía nadie ha compartido listas.")}`}`;
 }
 
 async function vistaLista(id) {
@@ -451,7 +461,7 @@ async function vistaLista(id) {
       <div class="thumb lista-thumb">${lista.portada ? `<img src="${thumb(lista.portada)}" alt="" />` : ""}</div>
       <div>
         <h1>${esc(lista.nombre)}</h1>
-        <div class="meta">Lista de <a class="link" href="#/canal/${encodeURIComponent(lista.autor)}">${esc(lista.autor)}</a>
+        <div class="meta">${ESTATICO ? "Tu lista" : `Lista de <a class="link" href="#/canal/${encodeURIComponent(lista.autor)}">${esc(lista.autor)}</a>`}
           · ${lista.total} ${lista.total === 1 ? "video" : "videos"}</div>
         <div class="watch-actions" style="margin-top:12px">
           ${videos.length ? `<a class="btn btn-amarillo" href="#/ver/${encodeURIComponent(videos[0].id)}?lista=${lista.id}">▶ Reproducir todo</a>` : ""}
@@ -557,9 +567,9 @@ async function router() {
       case "lista": html = await vistaLista(valor); break;
       case "buscar": html = await vistaBuscar(valor); break;
       case "favoritos": html = await vistaFavoritos(); break;
-      case "canal": html = await vistaCanal(valor); break;
-      case "subir": html = vistaSubir(); break;
-      case "entrar": html = vistaEntrar(new URLSearchParams(query)); break;
+      case "canal": html = ESTATICO ? vistaNoEncontrada() : await vistaCanal(valor); break;
+      case "subir": html = ESTATICO ? vistaNoEncontrada() : vistaSubir(); break;
+      case "entrar": html = ESTATICO ? vistaNoEncontrada() : vistaEntrar(new URLSearchParams(query)); break;
       default: html = vistaNoEncontrada();
     }
   } catch (e) {
