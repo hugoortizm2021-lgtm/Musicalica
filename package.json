@@ -1,0 +1,16 @@
+{
+  "name": "musicalica",
+  "version": "1.0.0",
+  "description": "App tipo YouTube de música colombiana",
+  "private": true,
+  "main": "servidor/index.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning servidor/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch servidor/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "engines": { "node": ">=22.13" },
+  "dependencies": {
+    "express": "5.1.0"
+  }
+}

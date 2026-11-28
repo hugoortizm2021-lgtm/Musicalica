@@ -1,6 +1,5 @@
-// Catálogo inicial de Musicalica.
+// Catálogo inicial de Musicalica: ritmos colombianos y videos con los que arranca la base de datos.
 // Cada video apunta a un video público de YouTube (id = parte después de "watch?v=").
-// Los usuarios pueden agregar más videos desde la sección "Subir".
 
 const GENEROS = [
   { id: "vallenato", nombre: "Vallenato", region: "Caribe", color: "#e8a317",
@@ -83,3 +82,5 @@ const VIDEOS_BASE = [
   { id: "y1hpfV-lUBg", titulo: "Adiós a la Vida", artista: "Darío Gómez", genero: "popular" },
   { id: "WakTzer08oc", titulo: "Pérdida Total", artista: "Darío Gómez", genero: "popular" },
 ];
+
+module.exports = { GENEROS, VIDEOS_BASE };

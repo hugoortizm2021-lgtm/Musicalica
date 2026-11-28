@@ -3,29 +3,53 @@
 Una aplicación tipo YouTube dedicada **solo a la música colombiana**: vallenato, cumbia, porro, salsa caleña, champeta, música del Pacífico, joropo llanero, bambuco, carranga, música popular, bullerengue y más.
 
 ## Funciones
-- Inicio con secciones por ritmo y filtros rápidos (chips)
-- Página de cada ritmo con su región e historia
-- Reproductor de video (YouTube embebido) con videos relacionados
-- Búsqueda por canción, artista, ritmo o región (ignora tildes)
-- Favoritos y contador de reproducciones
-- **Subir videos**: pega un enlace de YouTube, elige el ritmo y publícalo
+- **Cuentas de usuario**: registro e inicio de sesión (contraseñas cifradas)
+- **Subir videos**: pega un enlace de YouTube, elige el ritmo y publícalo — **todos los usuarios lo ven**
+- **Canal** de cada usuario con sus videos y vistas totales
+- **Comentarios** en cada video
+- **Favoritos** guardados en tu cuenta, y contador de vistas compartido
+- Secciones por ritmo, "Subidos recientemente" y "Más vistos"
+- Búsqueda por canción, artista, ritmo, región o usuario (ignora tildes)
 - Diseño adaptable a celular y modo oscuro/claro automático
 
-## Cómo usarla
-No necesita instalación. Abre `index.html` en el navegador, o sírvela localmente:
+## Requisitos
+- [Node.js](https://nodejs.org) 22.13 o más reciente (trae SQLite incluido, no hace falta instalar una base de datos)
 
+## Cómo ejecutarla
 ```bash
-python3 -m http.server 8000
-# luego abre http://localhost:8000
+npm install
+npm start
+# abre http://localhost:3000
 ```
 
-También se puede publicar gratis con GitHub Pages.
+La base de datos se crea sola en `datos/musicalica.db` con el catálogo inicial de videos.
+
+Variables opcionales:
+| Variable  | Para qué sirve                         | Por defecto            |
+|-----------|----------------------------------------|------------------------|
+| `PORT`    | Puerto del servidor                    | `3000`                 |
+| `DB_PATH` | Ruta del archivo de la base de datos   | `datos/musicalica.db`  |
+
+## Pruebas
+```bash
+npm test
+```
 
 ## Estructura
-- `index.html` — estructura de la página
-- `styles.css` — estilos
-- `data.js` — ritmos colombianos y catálogo inicial de videos (edítalo para agregar más)
-- `app.js` — lógica: navegación, búsqueda, reproductor, favoritos y subida
+```
+public/             Página web (lo que ve el usuario)
+  index.html
+  styles.css
+  app.js            Navegación, reproductor, formularios
+servidor/
+  index.js          Arranca el servidor
+  app.js            API: cuentas, videos, favoritos, comentarios
+  db.js             Tablas de la base de datos (SQLite)
+  catalogo.js       Ritmos colombianos y videos iniciales (edítalo para agregar más)
+test/               Pruebas automáticas de la API
+```
 
-> Nota: los videos subidos y los favoritos se guardan en el navegador de cada persona (localStorage).
-> Para que todos vean los videos de todos, el siguiente paso sería agregar un servidor con base de datos y cuentas de usuario.
+## Publicarla en internet
+Sirve cualquier servicio que ejecute Node.js (Render, Railway, Fly.io, un VPS…).
+Como la base de datos es un archivo, el servicio debe tener **disco persistente**; apunta `DB_PATH` a ese disco
+para no perder usuarios ni videos cuando el servidor se reinicie. Usa siempre HTTPS.
