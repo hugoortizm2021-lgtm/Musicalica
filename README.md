@@ -1,5 +1,7 @@
 # Musicalica 🇨🇴
 
+[![Publicar en Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/hugoortizm2021-lgtm/Musicalica)
+
 Una aplicación tipo YouTube dedicada **solo a la música colombiana**: vallenato, cumbia, porro, salsa caleña, champeta, música del Pacífico, joropo llanero, bambuco, carranga, música popular, bullerengue y más.
 
 ## Funciones
