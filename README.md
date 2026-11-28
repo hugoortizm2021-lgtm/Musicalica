@@ -67,5 +67,5 @@ Si cambias el catálogo (`servidor/catalogo.js`), vuelve a generar la carpeta co
 
 ### Completa: con servidor (de pago)
 Sigue la guía paso a paso en **[DESPLIEGUE.md](DESPLIEGUE.md)**. El proyecto ya trae lo necesario:
-- `render.yaml` para publicarla en **Render** con un disco persistente
+- `render.pago.yaml` para publicarla en **Render** con un disco persistente (renómbralo a `render.yaml`)
 - `Dockerfile` para Railway, Fly.io o cualquier servidor con Docker

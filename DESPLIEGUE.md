@@ -9,7 +9,8 @@ Esta guía explica cómo poner Musicalica en línea para que cualquier persona l
 
 ## Opción recomendada: Render
 
-El proyecto ya incluye el archivo `render.yaml`, que le dice a Render cómo instalar y arrancar la app.
+> Hoy `render.yaml` publica la **versión gratis** (sitio estático de la carpeta `docs/`).
+> Para la versión completa de pago, renombra `render.pago.yaml` a `render.yaml`.
 
 ### Costo aproximado
 - Plan **Starter**: unos **US$7 al mes**.
