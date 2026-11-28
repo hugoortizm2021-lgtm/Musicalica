@@ -162,7 +162,8 @@ function crearApp({ rutaDb = ":memory:" } = {}) {
 
   const SELECT_VIDEO = `
     SELECT v.id, v.titulo, v.artista, v.genero, v.anio, v.vistas, v.creado, u.nombre AS subidoPor,
-           (SELECT COUNT(*) FROM favoritos f WHERE f.video_id = v.id) AS favoritos
+           (SELECT COUNT(*) FROM favoritos f WHERE f.video_id = v.id) AS favoritos,
+           (SELECT COUNT(*) FROM me_gusta m WHERE m.video_id = v.id) AS meGusta
     FROM videos v LEFT JOIN usuarios u ON u.id = v.usuario_id`;
 
   app.get("/api/videos", (req, res) => {
@@ -189,8 +190,11 @@ function crearApp({ rutaDb = ":memory:" } = {}) {
     const esFavorito = req.usuario
       ? !!db.prepare("SELECT 1 FROM favoritos WHERE usuario_id = ? AND video_id = ?").get(req.usuario.id, v.id)
       : false;
+    const leGusta = req.usuario
+      ? !!db.prepare("SELECT 1 FROM me_gusta WHERE usuario_id = ? AND video_id = ?").get(req.usuario.id, v.id)
+      : false;
     const esMio = !!req.usuario && v.subidoPor === req.usuario.nombre;
-    res.json({ video: { ...v, esFavorito, esMio } });
+    res.json({ video: { ...v, esFavorito, leGusta, esMio } });
   });
 
   app.post("/api/videos", requiereSesion, (req, res) => {
@@ -240,6 +244,104 @@ function crearApp({ rutaDb = ":memory:" } = {}) {
   app.delete("/api/videos/:id/favorito", requiereSesion, (req, res) => {
     db.prepare("DELETE FROM favoritos WHERE usuario_id = ? AND video_id = ?").run(req.usuario.id, req.params.id);
     res.json({ esFavorito: false });
+  });
+
+  // ----- Me gusta -----
+  function contarMeGusta(id) {
+    return db.prepare("SELECT COUNT(*) AS n FROM me_gusta WHERE video_id = ?").get(id).n;
+  }
+  app.post("/api/videos/:id/megusta", requiereSesion, (req, res) => {
+    if (!db.prepare("SELECT 1 FROM videos WHERE id = ?").get(req.params.id))
+      return res.status(404).json({ error: "Video no encontrado." });
+    db.prepare("INSERT OR IGNORE INTO me_gusta (usuario_id, video_id) VALUES (?, ?)").run(req.usuario.id, req.params.id);
+    res.json({ leGusta: true, meGusta: contarMeGusta(req.params.id) });
+  });
+  app.delete("/api/videos/:id/megusta", requiereSesion, (req, res) => {
+    db.prepare("DELETE FROM me_gusta WHERE usuario_id = ? AND video_id = ?").run(req.usuario.id, req.params.id);
+    res.json({ leGusta: false, meGusta: contarMeGusta(req.params.id) });
+  });
+
+  // ----- Listas de reproducción -----
+  const SELECT_LISTA = `
+    SELECT l.id, l.nombre, l.creado, u.nombre AS autor,
+           (SELECT COUNT(*) FROM lista_videos lv WHERE lv.lista_id = l.id) AS total,
+           (SELECT lv.video_id FROM lista_videos lv WHERE lv.lista_id = l.id ORDER BY lv.posicion LIMIT 1) AS portada
+    FROM listas l JOIN usuarios u ON u.id = l.usuario_id`;
+
+  function listaPropia(req, res) {
+    const l = db.prepare("SELECT id, usuario_id FROM listas WHERE id = ?").get(Number(req.params.id) || 0);
+    if (!l) { res.status(404).json({ error: "Lista no encontrada." }); return null; }
+    if (l.usuario_id !== req.usuario.id) { res.status(403).json({ error: "Esta lista no es tuya." }); return null; }
+    return l;
+  }
+
+  // Listas públicas (de un usuario o las más recientes con videos).
+  app.get("/api/listas", (req, res) => {
+    const listas = req.query.usuario
+      ? db.prepare(`${SELECT_LISTA} WHERE u.nombre = ? ORDER BY l.creado DESC, l.id DESC`).all(String(req.query.usuario))
+      : db.prepare(`${SELECT_LISTA} WHERE EXISTS (SELECT 1 FROM lista_videos lv WHERE lv.lista_id = l.id)
+          ORDER BY l.creado DESC, l.id DESC LIMIT 24`).all();
+    res.json({ listas });
+  });
+
+  // Mis listas; con ?video=ID indica si cada lista ya contiene ese video.
+  app.get("/api/listas/mias", requiereSesion, (req, res) => {
+    const video = String(req.query.video || "");
+    const listas = db.prepare(`${SELECT_LISTA} WHERE l.usuario_id = ? ORDER BY l.creado DESC, l.id DESC`).all(req.usuario.id)
+      .map(l => ({
+        ...l,
+        contiene: !!video && !!db.prepare("SELECT 1 FROM lista_videos WHERE lista_id = ? AND video_id = ?").get(l.id, video),
+      }));
+    res.json({ listas });
+  });
+
+  app.post("/api/listas", requiereSesion, (req, res) => {
+    const nombre = texto(req.body?.nombre, 80);
+    if (!nombre) return res.status(400).json({ error: "Ponle un nombre a la lista." });
+    if (db.prepare("SELECT COUNT(*) AS n FROM listas WHERE usuario_id = ?").get(req.usuario.id).n >= 100)
+      return res.status(400).json({ error: "Llegaste al máximo de 100 listas." });
+    const { lastInsertRowid } = db.prepare("INSERT INTO listas (usuario_id, nombre) VALUES (?, ?)").run(req.usuario.id, nombre);
+    res.status(201).json({ lista: db.prepare(`${SELECT_LISTA} WHERE l.id = ?`).get(lastInsertRowid) });
+  });
+
+  app.get("/api/listas/:id", (req, res) => {
+    const lista = db.prepare(`${SELECT_LISTA} WHERE l.id = ?`).get(Number(req.params.id) || 0);
+    if (!lista) return res.status(404).json({ error: "Lista no encontrada." });
+    const videos = db.prepare(`${SELECT_VIDEO} JOIN lista_videos lv ON lv.video_id = v.id
+      WHERE lv.lista_id = ? ORDER BY lv.posicion`).all(lista.id);
+    res.json({ lista: { ...lista, esMia: !!req.usuario && lista.autor === req.usuario.nombre }, videos });
+  });
+
+  app.patch("/api/listas/:id", requiereSesion, (req, res) => {
+    const l = listaPropia(req, res); if (!l) return;
+    const nombre = texto(req.body?.nombre, 80);
+    if (!nombre) return res.status(400).json({ error: "Ponle un nombre a la lista." });
+    db.prepare("UPDATE listas SET nombre = ? WHERE id = ?").run(nombre, l.id);
+    res.json({ ok: true });
+  });
+
+  app.delete("/api/listas/:id", requiereSesion, (req, res) => {
+    const l = listaPropia(req, res); if (!l) return;
+    db.prepare("DELETE FROM listas WHERE id = ?").run(l.id);
+    res.json({ ok: true });
+  });
+
+  app.post("/api/listas/:id/videos", requiereSesion, (req, res) => {
+    const l = listaPropia(req, res); if (!l) return;
+    const videoId = String(req.body?.videoId || "");
+    if (!db.prepare("SELECT 1 FROM videos WHERE id = ?").get(videoId))
+      return res.status(404).json({ error: "Video no encontrado." });
+    const { n } = db.prepare("SELECT COUNT(*) AS n FROM lista_videos WHERE lista_id = ?").get(l.id);
+    if (n >= 500) return res.status(400).json({ error: "La lista ya tiene 500 videos." });
+    const { pos } = db.prepare("SELECT COALESCE(MAX(posicion), 0) + 1 AS pos FROM lista_videos WHERE lista_id = ?").get(l.id);
+    db.prepare("INSERT OR IGNORE INTO lista_videos (lista_id, video_id, posicion) VALUES (?, ?, ?)").run(l.id, videoId, pos);
+    res.status(201).json({ ok: true });
+  });
+
+  app.delete("/api/listas/:id/videos/:videoId", requiereSesion, (req, res) => {
+    const l = listaPropia(req, res); if (!l) return;
+    db.prepare("DELETE FROM lista_videos WHERE lista_id = ? AND video_id = ?").run(l.id, req.params.videoId);
+    res.json({ ok: true });
   });
 
   // ----- Comentarios -----

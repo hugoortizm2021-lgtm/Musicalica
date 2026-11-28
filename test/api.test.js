@@ -148,3 +148,60 @@ test("rechaza peticiones que no son JSON y rutas desconocidas", async () => {
   assert.equal(res.status, 415);
   assert.equal((await cliente()("/nada")).status, 404);
 });
+
+test("me gusta: requiere sesión y cuenta por usuario", async () => {
+  const id = "-QkmEVNA-fo";
+  assert.equal((await cliente()(`/videos/${id}/megusta`, { method: "POST" })).status, 401);
+  const a = cliente(), b = cliente();
+  await a("/registro", { method: "POST", body: { nombre: "fan_a", password: "secreta123" } });
+  await b("/registro", { method: "POST", body: { nombre: "fan_b", password: "secreta123" } });
+  assert.equal((await a(`/videos/${id}/megusta`, { method: "POST" })).datos.meGusta, 1);
+  assert.equal((await a(`/videos/${id}/megusta`, { method: "POST" })).datos.meGusta, 1); // no duplica
+  assert.equal((await b(`/videos/${id}/megusta`, { method: "POST" })).datos.meGusta, 2);
+  const { datos } = await a(`/videos/${id}`);
+  assert.equal(datos.video.leGusta, true);
+  assert.equal(datos.video.meGusta, 2);
+  assert.equal((await b(`/videos/${id}/megusta`, { method: "DELETE" })).datos.meGusta, 1);
+});
+
+test("listas de reproducción: crear, agregar, ordenar, permisos y borrar", async () => {
+  const dueno = cliente(), otro = cliente(), anonimo = cliente();
+  await dueno("/registro", { method: "POST", body: { nombre: "dj_costeno", password: "secreta123" } });
+  await otro("/registro", { method: "POST", body: { nombre: "intruso", password: "secreta123" } });
+
+  assert.equal((await anonimo("/listas", { method: "POST", body: { nombre: "x" } })).status, 401);
+  assert.equal((await dueno("/listas", { method: "POST", body: { nombre: "  " } })).status, 400);
+  const { datos: { lista } } = await dueno("/listas", { method: "POST", body: { nombre: "Parranda vallenata" } });
+  assert.equal(lista.total, 0);
+
+  for (const videoId of ["UmQfntvKmFg", "-QkmEVNA-fo", "_r8KCbDU_aM"])
+    assert.equal((await dueno(`/listas/${lista.id}/videos`, { method: "POST", body: { videoId } })).status, 201);
+  await dueno(`/listas/${lista.id}/videos`, { method: "POST", body: { videoId: "UmQfntvKmFg" } }); // repetido, se ignora
+  assert.equal((await dueno(`/listas/${lista.id}/videos`, { method: "POST", body: { videoId: "noexiste123" } })).status, 404);
+
+  const { datos: detalle } = await anonimo(`/listas/${lista.id}`);
+  assert.deepEqual(detalle.videos.map(v => v.id), ["UmQfntvKmFg", "-QkmEVNA-fo", "_r8KCbDU_aM"]);
+  assert.equal(detalle.lista.total, 3);
+  assert.equal(detalle.lista.portada, "UmQfntvKmFg");
+  assert.equal(detalle.lista.esMia, false);
+  assert.equal((await dueno(`/listas/${lista.id}`)).datos.lista.esMia, true);
+
+  const mias = (await dueno("/listas/mias?video=-QkmEVNA-fo")).datos.listas;
+  assert.equal(mias[0].contiene, true);
+  assert.ok((await anonimo("/listas")).datos.listas.some(l => l.id === lista.id));
+  assert.equal((await anonimo("/listas?usuario=dj_costeno")).datos.listas.length, 1);
+
+  // Otro usuario no puede modificarla.
+  assert.equal((await otro(`/listas/${lista.id}/videos`, { method: "POST", body: { videoId: "SWjIP0n8Lak" } })).status, 403);
+  assert.equal((await otro(`/listas/${lista.id}`, { method: "PATCH", body: { nombre: "mía" } })).status, 403);
+  assert.equal((await otro(`/listas/${lista.id}`, { method: "DELETE" })).status, 403);
+
+  await dueno(`/listas/${lista.id}/videos/-QkmEVNA-fo`, { method: "DELETE" });
+  await dueno(`/listas/${lista.id}`, { method: "PATCH", body: { nombre: "Vallenato del bueno" } });
+  const { datos: d2 } = await anonimo(`/listas/${lista.id}`);
+  assert.equal(d2.lista.nombre, "Vallenato del bueno");
+  assert.deepEqual(d2.videos.map(v => v.id), ["UmQfntvKmFg", "_r8KCbDU_aM"]);
+
+  assert.equal((await dueno(`/listas/${lista.id}`, { method: "DELETE" })).status, 200);
+  assert.equal((await anonimo(`/listas/${lista.id}`)).status, 404);
+});

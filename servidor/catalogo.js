@@ -28,6 +28,7 @@ const GENEROS = [
 
 const VIDEOS_BASE = [
   // Vallenato
+  { id: "dWoEJPop_Y8", titulo: "La Gota Fría (4K Remastered)", artista: "Carlos Vives", genero: "vallenato", anio: 1993 },
   { id: "-QkmEVNA-fo", titulo: "La Tierra del Olvido (Remastered)", artista: "Carlos Vives", genero: "vallenato", anio: 1995 },
   { id: "D1OYcs9UHXk", titulo: "La Tierra del Olvido (1995)", artista: "Carlos Vives", genero: "vallenato", anio: 1995 },
   { id: "UmQfntvKmFg", titulo: "Sin Medir Distancias", artista: "Diomedes Díaz y El Cocha Molina", genero: "vallenato" },
@@ -38,6 +39,8 @@ const VIDEOS_BASE = [
   { id: "iU33K3EZ7ag", titulo: "Tres Palabras", artista: "Binomio de Oro de América", genero: "vallenato" },
 
   // Cumbia
+  { id: "pb6p-guBOu4", titulo: "Fuego de Cumbia", artista: "Los Gaiteros de San Jacinto", genero: "cumbia", anio: 2006 },
+  { id: "So58pA5jlYQ", titulo: "La Cumbia Es Pa' Gozar", artista: "Los Gaiteros de San Jacinto", genero: "cumbia" },
   { id: "_sOav6GrLr8", titulo: "Yo Me Llamo Cumbia", artista: "Totó la Momposina", genero: "cumbia" },
   { id: "dcCaAeCcUQE", titulo: "Yo Me Llamo Cumbia (en vivo, Bogotá)", artista: "Totó la Momposina", genero: "cumbia" },
   { id: "vVvUGBZtZ4k", titulo: "El Pescador", artista: "Totó la Momposina", genero: "cumbia" },
@@ -48,6 +51,8 @@ const VIDEOS_BASE = [
   { id: "5ep8WshB7eA", titulo: "Colombia Tierra Querida", artista: "Lucho Bermúdez y su Orquesta", genero: "porro" },
 
   // Salsa
+  { id: "UwnmzIgNzyU", titulo: "Una Aventura", artista: "Grupo Niche", genero: "salsa" },
+  { id: "W8PTWqE2SVw", titulo: "Rebelión (No le Pegue a la Negra)", artista: "Joe Arroyo y La Verdad", genero: "salsa", anio: 1986 },
   { id: "7KxkMLAZlzw", titulo: "Cali Pachanguero", artista: "Grupo Niche", genero: "salsa", anio: 1984 },
   { id: "AyZSHenBfOw", titulo: "Cali Pachanguero (en vivo, Feria de Cali)", artista: "Grupo Niche", genero: "salsa" },
 
@@ -57,6 +62,9 @@ const VIDEOS_BASE = [
   { id: "LIJLY2oP2Gc", titulo: "Champeta", artista: "Mr. Black El Presidente x Yuranis León", genero: "champeta" },
 
   // Pacífico
+  { id: "zY6ZxASTgWI", titulo: "La Única", artista: "Herencia de Timbiquí", genero: "pacifico" },
+  { id: "jGu1Q7A6IX0", titulo: "Te Invito", artista: "Herencia de Timbiquí", genero: "pacifico", anio: 2016 },
+  { id: "P7UZSHipcRE", titulo: "Pacífico", artista: "Herencia de Timbiquí", genero: "pacifico" },
   { id: "yMS4J6Gp6e4", titulo: "De Donde Vengo Yo", artista: "ChocQuibTown", genero: "pacifico" },
   { id: "24-Gx-jQfmM", titulo: "De Donde Vengo Yo (Estudio en vivo)", artista: "ChocQuibTown", genero: "pacifico" },
 
@@ -81,6 +89,11 @@ const VIDEOS_BASE = [
   { id: "SWjIP0n8Lak", titulo: "La Lamparita", artista: "Darío Gómez", genero: "popular" },
   { id: "y1hpfV-lUBg", titulo: "Adiós a la Vida", artista: "Darío Gómez", genero: "popular" },
   { id: "WakTzer08oc", titulo: "Pérdida Total", artista: "Darío Gómez", genero: "popular" },
+
+  // Bullerengue
+  { id: "rZF92ZGjNzA", titulo: "Las Penas Alegres (bullerengue chalupiao)", artista: "Petrona Martínez", genero: "bullerengue", anio: 2010 },
+  { id: "seNI8Yoq5OM", titulo: "Bonito que Canta", artista: "Petrona Martínez", genero: "bullerengue" },
+  { id: "gMW5JBRqu9Y", titulo: "Bullerengue Pa' Bailá", artista: "Petrona Martínez", genero: "bullerengue", anio: 2012 },
 ];
 
 module.exports = { GENEROS, VIDEOS_BASE };

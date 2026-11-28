@@ -52,6 +52,28 @@ function abrirBaseDeDatos(ruta) {
       creado     TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_comentarios_video ON comentarios(video_id);
+
+    CREATE TABLE IF NOT EXISTS me_gusta (
+      usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+      video_id   TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+      creado     TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (usuario_id, video_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS listas (
+      id         INTEGER PRIMARY KEY,
+      usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+      nombre     TEXT NOT NULL,
+      creado     TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_listas_usuario ON listas(usuario_id);
+
+    CREATE TABLE IF NOT EXISTS lista_videos (
+      lista_id INTEGER NOT NULL REFERENCES listas(id) ON DELETE CASCADE,
+      video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+      posicion INTEGER NOT NULL,
+      PRIMARY KEY (lista_id, video_id)
+    );
   `);
 
   // Carga el catálogo inicial (no duplica ni pisa videos existentes).

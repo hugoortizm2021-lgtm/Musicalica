@@ -7,7 +7,9 @@ Una aplicación tipo YouTube dedicada **solo a la música colombiana**: vallenat
 - **Subir videos**: pega un enlace de YouTube, elige el ritmo y publícalo — **todos los usuarios lo ven**
 - **Canal** de cada usuario con sus videos y vistas totales
 - **Comentarios** en cada video
-- **Favoritos** guardados en tu cuenta, y contador de vistas compartido
+- **Me gusta** 👍 y **Favoritos** ❤️ guardados en tu cuenta, y contador de vistas compartido
+- **Listas de reproducción**: crea tus listas, guárdales videos y compártelas; se reproducen seguidas
+- **Reproducir todo** un ritmo (por ejemplo, todo el vallenato) con cola y paso automático al siguiente video
 - Secciones por ritmo, "Subidos recientemente" y "Más vistos"
 - Búsqueda por canción, artista, ritmo, región o usuario (ignora tildes)
 - Diseño adaptable a celular y modo oscuro/claro automático

@@ -54,6 +54,7 @@ function hace(fechaSql) {
 }
 
 function toast(msg) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
   const el = document.createElement("div");
   el.className = "toast";
   el.textContent = msg;
@@ -86,6 +87,118 @@ function tarjeta(v) {
 const grid = (videos, vacio = `Todavía no hay videos aquí. <a href="#/subir">¡Sube el primero!</a>`) =>
   videos.length ? `<div class="grid">${videos.map(tarjeta).join("")}</div>` : `<p class="empty">${vacio}</p>`;
 
+function tarjetaLista(l) {
+  return `
+    <a class="card" href="#/lista/${l.id}">
+      <div class="thumb lista-thumb">
+        ${l.portada ? `<img src="${thumb(l.portada)}" alt="" loading="lazy" />` : ""}
+        <span class="lista-total">☰ ${l.total} ${l.total === 1 ? "video" : "videos"}</span>
+      </div>
+      <div>
+        <h4>${esc(l.nombre)}</h4>
+        <div class="meta">Lista de ${esc(l.autor)}</div>
+      </div>
+    </a>`;
+}
+const gridListas = (listas, vacio) =>
+  listas.length ? `<div class="grid">${listas.map(tarjetaLista).join("")}</div>` : `<p class="empty">${vacio}</p>`;
+
+// ---------- Reproductor (API de YouTube, con respaldo a iframe simple) ----------
+let ytListo = null;
+function cargarApiYouTube() {
+  if (window.YT?.Player) return Promise.resolve();
+  if (!ytListo) {
+    ytListo = new Promise((resolve, reject) => {
+      const anterior = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { anterior?.(); resolve(); };
+      const s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      s.onerror = () => reject(new Error("No cargó la API de YouTube"));
+      document.head.appendChild(s);
+      setTimeout(() => reject(new Error("Tiempo agotado")), 8000);
+    }).catch(e => { ytListo = null; throw e; });
+  }
+  return ytListo;
+}
+
+let reproductor = null;
+async function montarReproductor(id, alTerminar) {
+  const cont = document.getElementById("yt");
+  if (!cont) return;
+  try {
+    await cargarApiYouTube();
+    if (!document.getElementById("yt")) return; // el usuario ya cambió de página
+    reproductor = new YT.Player("yt", {
+      videoId: id,
+      host: "https://www.youtube-nocookie.com",
+      playerVars: { autoplay: 1, rel: 0, playsinline: 1 },
+      events: {
+        onStateChange: e => { if (e.data === YT.PlayerState.ENDED && alTerminar) alTerminar(); },
+        onError: () => { if (alTerminar) setTimeout(alTerminar, 3000); }, // video no disponible: pasa al siguiente
+      },
+    });
+  } catch {
+    cont.outerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+  }
+}
+
+// ---------- Ventana "Guardar en lista" ----------
+async function abrirGuardarEnLista(videoId) {
+  if (!usuario) return pedirSesion("Inicia sesión para crear listas");
+  const fondo = document.createElement("div");
+  fondo.className = "modal-fondo";
+  fondo.innerHTML = `
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tituloModal">
+      <h3 id="tituloModal">Guardar en…</h3>
+      <div class="modal-listas"><p class="meta">Cargando…</p></div>
+      <form class="nueva-lista">
+        <input name="nombre" maxlength="80" placeholder="Nombre de una nueva lista" required autocomplete="off" />
+        <button type="submit" class="btn">＋ Crear</button>
+      </form>
+      <button class="btn cerrar" data-cerrar>Listo</button>
+    </div>`;
+  document.body.appendChild(fondo);
+  const $listas = fondo.querySelector(".modal-listas");
+  const cerrar = () => fondo.remove();
+
+  const pintar = async () => {
+    const { listas } = await api(`/listas/mias?${qs({ video: videoId })}`);
+    $listas.innerHTML = listas.length
+      ? listas.map(l => `
+          <label class="check"><input type="checkbox" data-lista="${l.id}" ${l.contiene ? "checked" : ""} />
+            <span>${esc(l.nombre)}</span><span class="meta">${l.total}</span></label>`).join("")
+      : `<p class="meta">Aún no tienes listas. Crea la primera abajo.</p>`;
+  };
+  await pintar().catch(e => { $listas.innerHTML = `<p class="error">${esc(e.message)}</p>`; });
+
+  fondo.addEventListener("click", e => { if (e.target === fondo || e.target.closest("[data-cerrar]")) cerrar(); });
+  fondo.addEventListener("keydown", e => { if (e.key === "Escape") cerrar(); });
+  fondo.addEventListener("change", async e => {
+    const cb = e.target.closest("[data-lista]");
+    if (!cb) return;
+    try {
+      if (cb.checked) await api(`/listas/${cb.dataset.lista}/videos`, { method: "POST", body: { videoId } });
+      else await api(`/listas/${cb.dataset.lista}/videos/${encodeURIComponent(videoId)}`, { method: "DELETE" });
+      toast(cb.checked ? "Agregado a la lista" : "Quitado de la lista");
+    } catch (err) { cb.checked = !cb.checked; toast(err.message); }
+  });
+  fondo.querySelector(".nueva-lista").addEventListener("submit", async e => {
+    e.preventDefault();
+    const nombre = e.target.nombre.value.trim();
+    if (!nombre) return;
+    try {
+      const { lista } = await api("/listas", { method: "POST", body: { nombre } });
+      await api(`/listas/${lista.id}/videos`, { method: "POST", body: { videoId } });
+      e.target.reset();
+      toast(`Guardado en “${nombre}”`);
+      await pintar();
+    } catch (err) { toast(err.message); }
+  });
+  fondo.querySelector("input[name=nombre]").focus();
+}
+
 function chips(activo) {
   return `<div class="chips">
     <a class="chip ${!activo ? "active" : ""}" href="#/">Todos</a>
@@ -108,6 +221,7 @@ function renderSidebar(ruta) {
     ${link("#/", "🏠", "Inicio")}
     ${link("#/populares", "🔥", "Más vistos")}
     ${link("#/favoritos", "❤️", "Favoritos")}
+    ${link("#/listas", "☰", "Listas")}
     ${link("#/subir", "➕", "Subir video")}
     ${usuario ? `
       ${link(`#/canal/${encodeURIComponent(usuario.nombre)}`, "📺", "Mi canal")}
@@ -150,45 +264,87 @@ async function vistaGenero(id) {
       <h1>${esc(g.nombre)}</h1>
       <div class="region">📍 ${esc(g.region)}</div>
       <p>${esc(g.descripcion)}</p>
+      ${videos.length ? `<a class="btn play-todo" href="#/ver/${encodeURIComponent(videos[0].id)}?genero=${g.id}">▶ Reproducir todo</a>` : ""}
     </section>
     ${grid(videos)}`;
 }
 
-async function vistaVer(id) {
+// Arma la cola de reproducción a partir de ?lista=ID o ?genero=ID.
+async function obtenerCola(params) {
+  if (params.get("lista")) {
+    const { lista, videos } = await api(`/listas/${encodeURIComponent(params.get("lista"))}`);
+    return { nombre: lista.nombre, sub: `Lista de ${lista.autor}`, videos, param: `lista=${lista.id}`, enlace: `#/lista/${lista.id}` };
+  }
+  const g = generoPorId(params.get("genero"));
+  if (g) {
+    const { videos } = await api(`/videos?${qs({ genero: g.id })}`);
+    return { nombre: g.nombre, sub: "Todo el ritmo", videos, param: `genero=${g.id}`, enlace: `#/genero/${g.id}` };
+  }
+  return null;
+}
+
+async function vistaVer(id, params) {
   let video;
   try { ({ video } = await api(`/videos/${encodeURIComponent(id)}`)); }
   catch (e) { if (e.status === 404) return vistaNoEncontrada(); throw e; }
   const g = generoPorId(video.genero);
   document.title = `${video.titulo} — Musicalica`;
 
-  const [{ vistas }, { videos }, { comentarios }] = await Promise.all([
+  const [{ vistas }, { videos }, { comentarios }, cola] = await Promise.all([
     api(`/videos/${encodeURIComponent(id)}/vista`, { method: "POST" }),
     api("/videos"),
     api(`/videos/${encodeURIComponent(id)}/comentarios`),
+    obtenerCola(params).catch(() => null),
   ]);
   const relacionados = [
     ...videos.filter(x => x.id !== id && x.genero === video.genero),
     ...videos.filter(x => x.id !== id && x.genero !== video.genero).sort(() => Math.random() - 0.5),
   ].slice(0, 12);
 
-  return `
+  const pos = cola ? cola.videos.findIndex(v => v.id === id) : -1;
+  const siguiente = pos >= 0 ? cola.videos[pos + 1] : null;
+  const anterior = pos > 0 ? cola.videos[pos - 1] : null;
+  const enlaceCola = v => `#/ver/${encodeURIComponent(v.id)}?${cola.param}`;
+
+  const panelCola = pos >= 0 ? `
+    <div class="cola">
+      <div class="cola-head">
+        <div><a href="${cola.enlace}"><strong>${esc(cola.nombre)}</strong></a>
+          <div class="meta">${esc(cola.sub)} · ${pos + 1} / ${cola.videos.length}</div></div>
+        <div class="cola-nav">
+          ${anterior ? `<a class="btn" href="${enlaceCola(anterior)}" title="Anterior">⏮</a>` : ""}
+          ${siguiente ? `<a class="btn" href="${enlaceCola(siguiente)}" title="Siguiente">⏭</a>` : ""}
+        </div>
+      </div>
+      <ol class="cola-items">
+        ${cola.videos.map((v, i) => `
+          <li class="${i === pos ? "actual" : ""}"><a href="${enlaceCola(v)}">
+            <span class="cola-num">${i === pos ? "▶" : i + 1}</span>
+            <img src="${thumb(v.id)}" alt="" loading="lazy" />
+            <span><strong>${esc(v.titulo)}</strong><span class="meta">${esc(v.artista)}</span></span>
+          </a></li>`).join("")}
+      </ol>
+    </div>` : "";
+
+  const html = `
     <div class="watch">
       <div>
-        <div class="player">
-          <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0"
-            title="${esc(video.titulo)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-        </div>
+        <div class="player"><div id="yt"></div></div>
         <h1>${esc(video.titulo)}</h1>
         <div class="watch-actions">
           <span class="artist">${esc(video.artista)}</span>
+          <button class="btn ${video.leGusta ? "on" : ""}" data-megusta="${esc(id)}" data-on="${video.leGusta ? 1 : 0}">
+            👍 <span class="count">${numero(video.meGusta)}</span>
+          </button>
           <button class="btn ${video.esFavorito ? "on" : ""}" data-fav="${esc(id)}" data-on="${video.esFavorito ? 1 : 0}">
             ${video.esFavorito ? "❤️ En favoritos" : "🤍 Favorito"} <span class="count">${numero(video.favoritos)}</span>
           </button>
+          <button class="btn" data-guardar="${esc(id)}">☰ Guardar</button>
           <button class="btn" data-compartir>🔗 Compartir</button>
-          <a class="btn" href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}" target="_blank" rel="noopener">▶ Ver en YouTube</a>
+          <a class="btn" href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}" target="_blank" rel="noopener">▶ YouTube</a>
           ${video.esMio ? `<button class="btn danger" data-borrar="${esc(id)}">🗑 Quitar</button>` : ""}
         </div>
+        ${siguiente ? `<p class="meta proximo">A continuación: <a class="link" href="${enlaceCola(siguiente)}">${esc(siguiente.titulo)} — ${esc(siguiente.artista)}</a></p>` : ""}
         <div class="info-box">
           <strong>${numero(vistas)} ${vistas === 1 ? "vista" : "vistas"}</strong>
           ${video.anio ? ` · ${esc(video.anio)}` : ""}
@@ -207,8 +363,16 @@ async function vistaVer(id) {
           <div id="listaComentarios">${comentarios.map(comentario).join("")}</div>
         </section>
       </div>
-      <aside class="related">${relacionados.map(tarjeta).join("")}</aside>
+      <aside>
+        ${panelCola}
+        <div class="related">${relacionados.map(tarjeta).join("")}</div>
+      </aside>
     </div>`;
+
+  return {
+    html,
+    montar: () => montarReproductor(id, siguiente ? () => { location.hash = enlaceCola(siguiente); } : null),
+  };
 }
 
 function comentario(c) {
@@ -241,7 +405,10 @@ async function vistaFavoritos() {
 
 async function vistaCanal(nombre) {
   document.title = `${nombre} — Musicalica`;
-  const { videos } = await api(`/videos?${qs({ usuario: nombre })}`);
+  const [{ videos }, { listas }] = await Promise.all([
+    api(`/videos?${qs({ usuario: nombre })}`),
+    api(`/listas?${qs({ usuario: nombre })}`),
+  ]);
   const mio = usuario && usuario.nombre.toLowerCase() === nombre.toLowerCase();
   const vistas = videos.reduce((s, v) => s + v.vistas, 0);
   return `
@@ -253,7 +420,59 @@ async function vistaCanal(nombre) {
       </div>
       ${mio ? `<button class="btn" data-salir style="margin-left:auto">🚪 Cerrar sesión</button>` : ""}
     </section>
-    ${grid(videos, mio ? `Aún no has subido videos. <a href="#/subir">Sube el primero</a>.` : "Este canal aún no ha subido videos.")}`;
+    <h2 class="section-title">📺 Videos subidos</h2>
+    ${grid(videos, mio ? `Aún no has subido videos. <a href="#/subir">Sube el primero</a>.` : "Este canal aún no ha subido videos.")}
+    ${listas.length ? `<h2 class="section-title">☰ Listas</h2>${gridListas(listas, "")}` : ""}`;
+}
+
+async function vistaListas() {
+  document.title = "Listas — Musicalica";
+  const [{ listas: comunidad }, mias] = await Promise.all([
+    api("/listas"),
+    usuario ? api("/listas/mias") : Promise.resolve(null),
+  ]);
+  return `
+    <h2 class="section-title">☰ Tus listas
+      ${usuario ? `<button class="btn" data-nueva-lista style="margin-left:auto">＋ Nueva lista</button>` : ""}</h2>
+    ${usuario
+      ? gridListas(mias.listas, "Aún no tienes listas. Crea una aquí o toca ☰ Guardar en cualquier video.")
+      : `<p class="empty"><a href="#/entrar?volver=%23%2Flistas">Inicia sesión</a> para crear tus propias listas.</p>`}
+    <h2 class="section-title">🌎 Listas de la comunidad</h2>
+    ${gridListas(comunidad, "Todavía nadie ha compartido listas.")}`;
+}
+
+async function vistaLista(id) {
+  let lista, videos;
+  try { ({ lista, videos } = await api(`/listas/${encodeURIComponent(id)}`)); }
+  catch (e) { if (e.status === 404) return vistaNoEncontrada(); throw e; }
+  document.title = `${lista.nombre} — Musicalica`;
+  return `
+    <section class="lista-cabecera">
+      <div class="thumb lista-thumb">${lista.portada ? `<img src="${thumb(lista.portada)}" alt="" />` : ""}</div>
+      <div>
+        <h1>${esc(lista.nombre)}</h1>
+        <div class="meta">Lista de <a class="link" href="#/canal/${encodeURIComponent(lista.autor)}">${esc(lista.autor)}</a>
+          · ${lista.total} ${lista.total === 1 ? "video" : "videos"}</div>
+        <div class="watch-actions" style="margin-top:12px">
+          ${videos.length ? `<a class="btn btn-amarillo" href="#/ver/${encodeURIComponent(videos[0].id)}?lista=${lista.id}">▶ Reproducir todo</a>` : ""}
+          <button class="btn" data-compartir>🔗 Compartir</button>
+          ${lista.esMia ? `
+            <button class="btn" data-renombrar-lista="${lista.id}" data-nombre="${esc(lista.nombre)}">✏️ Renombrar</button>
+            <button class="btn danger" data-borrar-lista="${lista.id}">🗑 Eliminar</button>` : ""}
+        </div>
+      </div>
+    </section>
+    ${videos.length ? `<ol class="lista-items">
+      ${videos.map((v, i) => `
+        <li>
+          <a href="#/ver/${encodeURIComponent(v.id)}?lista=${lista.id}">
+            <span class="cola-num">${i + 1}</span>
+            <img src="${thumb(v.id)}" alt="" loading="lazy" />
+            <span><strong>${esc(v.titulo)}</strong><span class="meta">${esc(v.artista)} · ${esc(generoPorId(v.genero)?.nombre ?? "")}</span></span>
+          </a>
+          ${lista.esMia ? `<button class="mini" data-quitar-de-lista="${lista.id}" data-video="${esc(v.id)}">Quitar</button>` : ""}
+        </li>`).join("")}
+    </ol>` : `<p class="empty">Esta lista está vacía. Abre un video y toca ☰ Guardar para agregarlo.</p>`}`;
 }
 
 function vistaSubir() {
@@ -323,7 +542,7 @@ async function router() {
   const [ruta, query = ""] = (location.hash || "#/").split("?");
   const [, seccion = "", param] = ruta.split("/");
   const valor = param ? decodeURIComponent(param) : "";
-  renderSidebar(seccion === "genero" || seccion === "canal" ? `#/${seccion}/${param}` : `#/${seccion}`);
+  renderSidebar(seccion === "genero" || seccion === "canal" ? `#/${seccion}/${param}` : seccion === "lista" ? "#/listas" : `#/${seccion}`);
   if (seccion !== "buscar") document.getElementById("searchInput").value = "";
   $app.innerHTML = `<div class="cargando">Cargando…</div>`;
 
@@ -333,7 +552,9 @@ async function router() {
       case "": html = await vistaInicio(); break;
       case "populares": html = await vistaPopulares(); break;
       case "genero": html = await vistaGenero(valor); break;
-      case "ver": html = await vistaVer(valor); break;
+      case "ver": html = await vistaVer(valor, new URLSearchParams(query)); break;
+      case "listas": html = await vistaListas(); break;
+      case "lista": html = await vistaLista(valor); break;
       case "buscar": html = await vistaBuscar(valor); break;
       case "favoritos": html = await vistaFavoritos(); break;
       case "canal": html = await vistaCanal(valor); break;
@@ -345,8 +566,11 @@ async function router() {
     html = `<p class="empty">No se pudo cargar: ${esc(e.message)} <a href="#" onclick="location.reload();return false">Reintentar</a></p>`;
   }
   if (yo !== navegacion) return; // el usuario ya navegó a otra página
-  $app.innerHTML = html;
+  reproductor?.destroy?.();
+  reproductor = null;
+  $app.innerHTML = typeof html === "string" ? html : html.html;
   window.scrollTo(0, 0);
+  if (html.montar) html.montar();
 }
 
 // ---------- Eventos ----------
@@ -367,6 +591,57 @@ async function cerrarSesion() {
 
 document.addEventListener("click", async e => {
   if (e.target.closest("[data-salir]")) { e.preventDefault(); return cerrarSesion(); }
+
+  const mg = e.target.closest("[data-megusta]");
+  if (mg) {
+    if (!usuario) return pedirSesion("Inicia sesión para dar Me gusta");
+    const on = mg.dataset.on !== "1";
+    try {
+      const r = await api(`/videos/${encodeURIComponent(mg.dataset.megusta)}/megusta`, { method: on ? "POST" : "DELETE" });
+      mg.dataset.on = on ? "1" : "0";
+      mg.classList.toggle("on", on);
+      mg.querySelector(".count").textContent = numero(r.meGusta);
+    } catch (err) { toast(err.message); }
+    return;
+  }
+
+  const guardar = e.target.closest("[data-guardar]");
+  if (guardar) return abrirGuardarEnLista(guardar.dataset.guardar);
+
+  if (e.target.closest("[data-nueva-lista]")) {
+    const nombre = prompt("Nombre de la nueva lista:")?.trim();
+    if (!nombre) return;
+    try {
+      const { lista } = await api("/listas", { method: "POST", body: { nombre } });
+      location.hash = `#/lista/${lista.id}`;
+    } catch (err) { toast(err.message); }
+    return;
+  }
+
+  const ren = e.target.closest("[data-renombrar-lista]");
+  if (ren) {
+    const nombre = prompt("Nuevo nombre de la lista:", ren.dataset.nombre)?.trim();
+    if (!nombre) return;
+    try { await api(`/listas/${ren.dataset.renombrarLista}`, { method: "PATCH", body: { nombre } }); router(); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+
+  const bl = e.target.closest("[data-borrar-lista]");
+  if (bl && confirm("¿Eliminar esta lista? Los videos seguirán en Musicalica.")) {
+    try { await api(`/listas/${bl.dataset.borrarLista}`, { method: "DELETE" }); toast("Lista eliminada"); location.hash = "#/listas"; }
+    catch (err) { toast(err.message); }
+    return;
+  }
+
+  const ql = e.target.closest("[data-quitar-de-lista]");
+  if (ql) {
+    try {
+      await api(`/listas/${ql.dataset.quitarDeLista}/videos/${encodeURIComponent(ql.dataset.video)}`, { method: "DELETE" });
+      router();
+    } catch (err) { toast(err.message); }
+    return;
+  }
 
   const fav = e.target.closest("[data-fav]");
   if (fav) {
