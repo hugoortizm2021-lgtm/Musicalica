@@ -52,6 +52,6 @@ test/               Pruebas automáticas de la API
 ```
 
 ## Publicarla en internet
-Sirve cualquier servicio que ejecute Node.js (Render, Railway, Fly.io, un VPS…).
-Como la base de datos es un archivo, el servicio debe tener **disco persistente**; apunta `DB_PATH` a ese disco
-para no perder usuarios ni videos cuando el servidor se reinicie. Usa siempre HTTPS.
+Sigue la guía paso a paso en **[DESPLIEGUE.md](DESPLIEGUE.md)**. El proyecto ya trae lo necesario:
+- `render.yaml` para publicarla en **Render** con un disco persistente
+- `Dockerfile` para Railway, Fly.io o cualquier servidor con Docker

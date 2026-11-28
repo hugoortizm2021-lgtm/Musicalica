@@ -205,3 +205,9 @@ test("listas de reproducción: crear, agregar, ordenar, permisos y borrar", asyn
   assert.equal((await dueno(`/listas/${lista.id}`, { method: "DELETE" })).status, 200);
   assert.equal((await anonimo(`/listas/${lista.id}`)).status, 404);
 });
+
+test("la ruta de salud responde", async () => {
+  const r = await cliente()("/salud");
+  assert.equal(r.status, 200);
+  assert.equal(r.datos.ok, true);
+});

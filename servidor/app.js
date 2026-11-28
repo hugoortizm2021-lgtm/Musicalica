@@ -155,6 +155,12 @@ function crearApp({ rutaDb = ":memory:" } = {}) {
     res.json({ ok: true });
   });
 
+  // Para que el servicio de hosting sepa que la app está viva.
+  app.get("/api/salud", (req, res) => {
+    db.prepare("SELECT 1").get();
+    res.json({ ok: true });
+  });
+
   app.get("/api/yo", (req, res) => res.json({ usuario: req.usuario ?? null }));
 
   // ----- Géneros y videos -----
